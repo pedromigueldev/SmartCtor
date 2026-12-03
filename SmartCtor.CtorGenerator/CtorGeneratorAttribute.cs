@@ -106,6 +106,7 @@ public class CtorGeneratorAttribute : IIncrementalGenerator {
     public static string CreateValidations(string member) {
         return $$"""
             stub_context.MemberName = "{{member}}";
+            stub_context.DisplayName = "{{member}}";
             Validator.TryValidateValue({{member}}, stub_context, validationResults, _{{member}});
         """;
     }
