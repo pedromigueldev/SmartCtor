@@ -53,12 +53,12 @@ public class CtorGeneratorAttribute : IIncrementalGenerator {
             : type.IsReferenceType ? "class" : "struct";
 
         var constructorParams = JoinStringComma(constructor.Parameters.Select(e => $"{e.Type} {e.Name}"));
-        var constructorParamsMayHaveDefault = JoinStringComma(constructor.Parameters.Select(e => $"{e.Type} {e.Name} {(e.HasExplicitDefaultValue ? $"= {e.ExplicitDefaultValue}" : "")}"));
+        var constructorParamsMayHaveDefault = JoinStringComma(constructor.Parameters.Select(e => $"{e.Type} {e.Name} {(e.HasExplicitDefaultValue ? $"= {FormatDefault(e)}" : "")}"));
         var constructorParamsNames = JoinStringComma(constructor.Parameters.Select(e => $"{e.Name}"));
         var constructorParamsTypes = JoinStringComma(constructor.Parameters.Select(e => $"{e.Type}"));
 
         List<(string, string)> fieldAndValidator =
-            [.. constructor.Parameters.Select(e => (e.Name, JoinStringComma(e.GetAttributes().Select(e => $"new {e.AttributeClass}({JoinStringComma(e.ConstructorArguments.Select(e => $"{e.Value}"))}) {(JoinStringComma(e.NamedArguments.Select(e => $"{e.Key} = {e.Value.ToCSharpString()}")) is { Length: > 0 } list ? $"{{ {list} }}" : "")}"))))];
+            [.. constructor.Parameters.Select(e => (e.Name, JoinStringComma(e.GetAttributes().Select(e => $"new {e.AttributeClass}({JoinStringComma(e.ConstructorArguments.Select(e => e.Kind == TypedConstantKind.Array ? $"new {e.Type}{e.ToCSharpString()}" : e.ToCSharpString()))}) {(JoinStringComma(e.NamedArguments.Select(e => $"{e.Key} = {e.Value.ToCSharpString()}")) is { Length: > 0 } list ? $"{{ {list} }}" : "")}"))))];
 
         var arrays = fieldAndValidator.Where(e => !string.IsNullOrWhiteSpace(e.Item2)).Select((n) => CreateStaticValidationArray(n.Item1, n.Item2)).ToList();
         var validations = fieldAndValidator.Where(e => !string.IsNullOrWhiteSpace(e.Item2)).Select((n) => CreateValidations(n.Item1)).ToList();
@@ -99,6 +99,10 @@ public class CtorGeneratorAttribute : IIncrementalGenerator {
 
     public static string JoinStringComma(IEnumerable<string> strings) => string.Join(", ", strings);
 
+    public static string FormatDefault(IParameterSymbol e) => e.ExplicitDefaultValue is { } value
+        ? $"({StripNullable(e).ToDisplayString()}){SymbolDisplay.FormatPrimitive(value, quoteStrings: true, useHexadecimalNumbers: false)}"
+        : "default!";
+
     public static string CreateValidations(string member) {
         return $$"""
             stub_context.MemberName = "{{member}}";
@@ -120,7 +124,7 @@ public class CtorGeneratorAttribute : IIncrementalGenerator {
 
     public static string CreateEmptyConstructor(string name, IMethodSymbol namedType) {
 
-        var defautls = string.Join(", ", namedType.Parameters.Select(e => $"{(e.HasExplicitDefaultValue ? $"{e.ExplicitDefaultValue}" : $"({e.Type.ToDisplayString()})default!")}"));
+        var defautls = string.Join(", ", namedType.Parameters.Select(e => $"{(e.HasExplicitDefaultValue ? FormatDefault(e) : $"({e.Type.ToDisplayString()})default!")}"));
         return $$"""
             private {{name}} ()
                 : this ({{defautls}}) { }
