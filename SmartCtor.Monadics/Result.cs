@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace SmartCtor.Monadics;
 public record FieldParseError(string Field, string Error);
 
@@ -38,25 +36,12 @@ public readonly union Result<T, E>(T, E) where T : notnull  where E : notnull
     public readonly T Unwrap() => this switch
     {
         T some => some,
-        E error => Panic<T>($"Called Unwrap on an Err: {error}")
+        E error => throw new InvalidOperationException($"Called Unwrap on an Err: {error}")
     };
 
     public readonly E UnwrapErr() => this switch
     {
-        T some => Panic<E>($"Called UnwrapErr on an Ok: {some}"),
+        T some => throw new InvalidOperationException($"Called UnwrapErr on an Ok: {some}"),
         E error => error
     };
-
-    private static Some Panic<Some>(string exception)
-    {
-        try
-        {
-            throw new UnreachableException(exception);
-        }
-        catch
-        {
-            Environment.Exit(0);
-            return default;
-        }
-    }
 };
